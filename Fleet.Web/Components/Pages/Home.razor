@@ -8,13 +8,19 @@
 <PageTitle>Find a charger</PageTitle>
 <main class="fleet">
     <header>
-        <small>EV CHARGING NETWORK</small>
+        <small>CHARGE FINDER</small>
         <h1>Find a charger</h1>
-        <p>@locationLabel · Status refreshes every 5 seconds</p>
+        <p>@locationLabel</p>
         <button @onclick="Locate">Use my location</button>
     </header>
     @if (message is not null) { <p role="status">@message</p> }
     @if (unreachable) { <p role="alert">Unable to refresh charger status. Retrying shortly.</p> }
+    <div class="map-panel">
+        <div class="map" @ref="map" aria-label="Charger map"></div>
+        @if (mapUnavailable) { <p role="status">Map unavailable. Stations are listed below.</p> }
+        <div class="legend"><span>Available</span><span>Charging</span><span>Faulted</span><span>Offline</span></div>
+    </div>
+    <div class="list-heading"><h2>Charging stations</h2><span>@chargers.Length stations · nearest first</span></div>
     <section aria-label="Nearby chargers">
         @foreach (var charger in chargers.OrderBy(Distance))
         {
@@ -22,7 +28,7 @@
                 <span class="status @charger.Status.ToLowerInvariant()">@charger.Status</span>
                 <h2>@charger.Name</h2>
                 <p>@Distance(charger).ToString("0.0") km · @charger.Kilowatts kW · @charger.Id</p>
-                <a href="@MapLink(charger)">Directions</a>
+                <button @onclick="() => Select(charger.Id)">Show on map</button> <a href="@MapLink(charger)">Directions</a>
                 @if (!unreachable && (charger.Status == "Available" || charger.Session.HasValue))
                 {
                     <button disabled="@busy" @onclick="() => ChangeSession(charger)">
@@ -43,10 +49,31 @@
     private string? message;
     private bool unreachable;
     private bool busy;
+    private ElementReference map;
+    private bool mapUnavailable;
+    private string? selected;
+    private void Select(string id) => selected = selected == id ? null : id;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        try
+        {
+            var pins = chargers.Select(c => new { c.Id, c.Name, c.Latitude, c.Longitude, c.Kilowatts, c.Status });
+            var loaded = await JS.InvokeAsync<bool>("renderChargerMap", lifetime.Token, map, latitude, longitude, pins, selected);
+            if (loaded == mapUnavailable)
+            {
+                mapUnavailable = !loaded;
+                StateHasChanged();
+            }
+        }
+        catch (JSDisconnectedException) { return; }
+        catch (JSException)
+        {
+            if (!mapUnavailable) { mapUnavailable = true; StateHasChanged(); }
+        }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { return; }
         if (!firstRender) return;
+        _ = LocateOnOpen();
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(5));
         try
         {
@@ -64,6 +91,13 @@
         try { chargers = await Fleet.List(lifetime.Token); unreachable = false; }
         catch (HttpRequestException) { unreachable = true; }
         catch (OperationCanceledException) when (!lifetime.IsCancellationRequested) { unreachable = true; }
+    }
+
+    private async Task LocateOnOpen()
+    {
+        try { await Locate(); await InvokeAsync(StateHasChanged); }
+        catch (JSDisconnectedException) { }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
     }
 
     private async Task Locate()
@@ -111,3 +145,5 @@
 
     public void Dispose() => lifetime.Cancel();
 }
+
+

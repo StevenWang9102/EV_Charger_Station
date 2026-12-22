@@ -11,3 +11,35 @@ button, article a { display: inline-flex; align-items: center; min-height: 44px;
 .status { display: inline-block; padding: 4px 8px; margin-bottom: 8px; border-radius: 8px; background: #e8edf0; }
 .available { background: #cef2df; } .charging { background: #d7e8ff; } .faulted { background: #ffdfd8; }
 #blazor-error-ui { display: none; }
+body { background: #f4f7f6; }
+.fleet { max-width: 1180px; }
+header { position: relative; background: transparent; color: #123b35; padding: 8px 0 14px; margin-bottom: 0; }
+header h1 { letter-spacing: -.055em; }
+header p, .list-heading span { color: #526960; }
+header button { background: #123b35; color: white; }
+.map-panel { overflow: hidden; background: white; border: 1px solid #dce7e2; border-radius: 20px; box-shadow: 0 12px 30px #183d2d12; }
+.map { height: clamp(300px, 51vh, 520px); background: #dfece8; }
+.legend { display: flex; flex-wrap: wrap; gap: 10px 20px; padding: 14px 18px; font-size: .85rem; }
+.legend span::before { display: inline-block; content: ""; background: var(--dot); width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; }
+.legend span:nth-child(1) { --dot: #00846a; }
+.legend span:nth-child(2) { --dot: #2754c5; }
+.legend span:nth-child(3) { --dot: #b64a20; }
+.legend span:nth-child(4) { --dot: #677483; }
+.list-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px; margin: 24px 0 12px; }
+.list-heading h2 { margin: 0; letter-spacing: -.035em; }
+.list-heading span { font-size: .85rem; }
+article { border: 1px solid #dce7e2; }
+@media (min-width: 650px) { header button { position: absolute; right: 0; bottom: 28px; } }
+.fleet { max-width: none; padding: 0; }
+header { position: absolute; z-index: 800; top: 16px; left: 58px; right: 16px; max-width: 440px; border-radius: 16px; background: white; padding: 14px 16px; box-shadow: 0 4px 20px #183d2d24; }
+header small { display: none; }
+header h1 { font-size: 1.45rem; margin: 0; }
+header p { margin: 6px 0; font-size: .8rem; }
+header button { position: static; min-height: 36px; margin: 0; }
+.map-panel { border: 0; border-radius: 0; position: relative; }
+.map { height: 100svh; min-height: 380px; }
+.legend { position: absolute; z-index: 600; bottom: 30px; left: 12px; right: 12px; width: fit-content; background: white; border-radius: 12px; box-shadow: 0 4px 20px #183d2d24; }
+.fleet > section, .list-heading { margin-left: auto; margin-right: auto; width: min(1100px, calc(100% - 32px)); }
+.fleet > section { padding-bottom: 24px; }
+.fleet > [role] { position: absolute; z-index: 810; top: 126px; left: 58px; right: 16px; width: fit-content; max-width: calc(100% - 74px); background: white; border-radius: 10px; padding: 8px 12px; }
+.map-panel > [role] { position: absolute; z-index: 700; top: 50%; left: 50%; transform: translate(-50%, -50%); background: white; padding: 14px; border-radius: 12px; }
