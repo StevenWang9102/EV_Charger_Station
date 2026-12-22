@@ -1,0 +1,13 @@
+* { box-sizing: border-box; }
+body { margin: 0; background: #eef4f2; color: #102c28; font: 16px system-ui, sans-serif; }
+.fleet { max-width: 920px; margin: auto; padding: 24px 16px; }
+header { background: #123b35; color: #fff; border-radius: 20px; padding: 28px; margin-bottom: 18px; }
+small { letter-spacing: .12em; }
+h1 { font-size: clamp(2rem, 6vw, 3.5rem); margin: 8px 0; }
+section { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 12px; }
+article { background: #fff; border-radius: 16px; padding: 18px; }
+article h2 { margin: 0 0 10px; }
+button, article a { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 12px; margin: 4px 4px 0 0; border: 0; border-radius: 8px; background: #d9f1e6; color: #123b35; font: inherit; cursor: pointer; }
+.status { display: inline-block; padding: 4px 8px; margin-bottom: 8px; border-radius: 8px; background: #e8edf0; }
+.available { background: #cef2df; } .charging { background: #d7e8ff; } .faulted { background: #ffdfd8; }
+#blazor-error-ui { display: none; }

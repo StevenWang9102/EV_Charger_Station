@@ -1,0 +1,113 @@
+@page "/"
+@rendermode InteractiveServer
+@implements IDisposable
+@using Microsoft.JSInterop
+@inject IJSRuntime JS
+@inject FleetClient Fleet
+
+<PageTitle>Find a charger</PageTitle>
+<main class="fleet">
+    <header>
+        <small>EV CHARGING NETWORK</small>
+        <h1>Find a charger</h1>
+        <p>@locationLabel · Status refreshes every 5 seconds</p>
+        <button @onclick="Locate">Use my location</button>
+    </header>
+    @if (message is not null) { <p role="status">@message</p> }
+    @if (unreachable) { <p role="alert">Unable to refresh charger status. Retrying shortly.</p> }
+    <section aria-label="Nearby chargers">
+        @foreach (var charger in chargers.OrderBy(Distance))
+        {
+            <article @key="charger.Id">
+                <span class="status @charger.Status.ToLowerInvariant()">@charger.Status</span>
+                <h2>@charger.Name</h2>
+                <p>@Distance(charger).ToString("0.0") km · @charger.Kilowatts kW · @charger.Id</p>
+                <a href="@MapLink(charger)">Directions</a>
+                @if (!unreachable && (charger.Status == "Available" || charger.Session.HasValue))
+                {
+                    <button disabled="@busy" @onclick="() => ChangeSession(charger)">
+                        @(charger.Session.HasValue ? "Stop demo session" : "Start demo session")
+                    </button>
+                }
+            </article>
+        }
+    </section>
+</main>
+
+@code {
+    private readonly CancellationTokenSource lifetime = new();
+    private Charger[] chargers = [];
+    private double latitude = 37.779;
+    private double longitude = -122.419;
+    private string locationLabel = "Demo location · San Francisco";
+    private string? message;
+    private bool unreachable;
+    private bool busy;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(5));
+        try
+        {
+            do
+            {
+                await Refresh();
+                StateHasChanged();
+            } while (await timer.WaitForNextTickAsync(lifetime.Token));
+        }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
+    }
+
+    private async Task Refresh()
+    {
+        try { chargers = await Fleet.List(lifetime.Token); unreachable = false; }
+        catch (HttpRequestException) { unreachable = true; }
+        catch (OperationCanceledException) when (!lifetime.IsCancellationRequested) { unreachable = true; }
+    }
+
+    private async Task Locate()
+    {
+        try
+        {
+            var coordinates = await JS.InvokeAsync<double[]>("chargerLocation", lifetime.Token);
+            latitude = coordinates[0];
+            longitude = coordinates[1];
+            locationLabel = "Your location";
+            message = null;
+        }
+        catch (JSException)
+        {
+            message = "Location unavailable. Enable location access and use HTTPS or localhost.";
+        }
+    }
+
+    private async Task ChangeSession(Charger charger)
+    {
+        if (busy) return;
+        busy = true;
+        try
+        {
+            await Fleet.ChangeSession(charger, lifetime.Token);
+            message = null;
+        }
+        catch (HttpRequestException) { message = "Could not change the session. Check the latest status."; }
+        catch (OperationCanceledException) when (!lifetime.IsCancellationRequested) { message = "The request timed out. Check the latest status."; }
+        finally { busy = false; }
+        await Refresh();
+    }
+
+    private double Distance(Charger charger)
+    {
+        const double rad = Math.PI / 180;
+        var lat = Math.Sin((charger.Latitude - latitude) * rad / 2);
+        var lon = Math.Sin((charger.Longitude - longitude) * rad / 2);
+        var a = lat * lat + Math.Cos(latitude * rad) * Math.Cos(charger.Latitude * rad) * lon * lon;
+        return 12742 * Math.Asin(Math.Sqrt(Math.Clamp(a, 0, 1)));
+    }
+
+    private static string MapLink(Charger charger) => FormattableString.Invariant(
+        $"https://www.google.com/maps/dir/?api=1&destination={charger.Latitude},{charger.Longitude}");
+
+    public void Dispose() => lifetime.Cancel();
+}
