@@ -1,37 +1,36 @@
 # EV Charger Station
 
-需要 .NET 9 SDK。打开 PowerShell，在仓库内运行：
+Install the .NET 9 SDK. From the repository root, run this command in PowerShell.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\Start-Demo.ps1
 ```
 
-打开 http://localhost:5080。Ctrl+C 停止三个进程。手机和电脑连同一网络时，加 -Lan 启动参数并打开脚本显示的地址。Windows 防火墙需要允许 TCP 5080。手机通过普通局域网 HTTP 可以看状态和演示位置，真实定位需要受信任的 HTTPS。电脑使用 localhost 可以授权定位。
+Open [http://localhost:5080](http://localhost:5080/). Press Ctrl+C in the launcher window to stop the three processes.
 
-## 结构
+To open the demo on a phone connected to the same network, append `-Lan` and use the address printed by the script. Windows Firewall must allow inbound TCP port 5080. The demo location works over LAN HTTP. Phone geolocation requires trusted HTTPS. On the computer, the browser can grant location access to localhost.
 
-| 组件 | 职责 |
-|---|---|
-| Fleet.Simulator | 独立设备模拟进程，启动时发一轮心跳，此后每 30 秒发送 |
-| Fleet.Api | 设备心跳、充电桩目录及可用性、充电会话 |
-| Fleet.Web | Blazor 网页。服务器端通过 FleetClient 访问 API，手机端不直接访问设备接口 |
+## Components
 
-API 的 Fleet 集中维护会话和设备状态。设备状态和会话在同一把锁内更新，两个并发启动请求最多一个成功。TimeProvider 由依赖注入提供。未来切换数据库时，应维持这个原子约束。当前只部署一个 API 实例，状态存于内存。
+| Component | Responsibility |
+| --- | --- |
+| Fleet.Simulator | Sends device heartbeats on startup and every 30 seconds. |
+| Fleet.Api | Accepts heartbeats, lists chargers and their availability, and manages charging sessions. |
+| Fleet.Web | Shows a Blazor map and charger list. Its server calls the API through FleetClient. |
 
-## HTTP JSON v1
+The API keeps device state and sessions in memory and protects both with the same lock. At most one concurrent request can start a session on a charger. `TimeProvider` is injected into the fleet service. Preserve the atomic session constraint when moving to a database. The demo runs a single API instance and restarts reset its state.
 
-- POST /device/v1/{id}/heartbeat，JSON 如 {"condition":"Ready"}，也接受 Faulted。有效返回 204，未知设备返回 404，无效状态返回 400。服务器记录收到时间。未收到心跳或 75 秒未更新时显示 Offline。
-- GET /api/v1/chargers，返回位置、功率、最后心跳、状态和活动会话。
-- POST /api/v1/chargers/{id}/sessions，仅 Available 可启动，返回会话 ID，其他情况返回 409。
-- DELETE /api/v1/chargers/{id}/sessions/{session}，结束指定会话。
+## Interfaces and ownership
 
-页面每 5 秒更新。状态优先级为 Offline、Faulted、Charging、Available。离线或故障不会自动清除活动会话。模拟数据在旧金山，按到用户或演示位置的直线距离排序。
+Refer to the [OpenAPI contract](contracts/openapi.v1.yaml) for routes, payloads, and status codes, and the [device protocol](contracts/device-protocol.v1.md) for heartbeat timing and state transitions. [AGENTS.md](AGENTS.md) defines module ownership and repository conventions.
 
-## 项目节奏
+The page refreshes charger status every five seconds. The map starts near the simulated San Francisco stations and can center on an authorized browser location. The list orders stations by straight-line distance. The session controls simulate charging and do not connect to hardware, metering, or payment services.
 
-1. 当前演示版覆盖找桩、心跳和会话闭环。四个预置桩展示 Available、Faulted 和 Offline，启动模拟会话可看到 Charging。
-2. 接入持久化，补充设备注册、停用、站点维护、用户身份与会话归属，按模块增加测试。
-3. 接入真实设备时，引入每设备身份、TLS、重放防护、命令确认和可观测性。之后可把本地协议适配到现场采用的协议。
-4. 多 API 副本共享持久化状态，再逐步引入消息队列、推送、部署与监控。
+## Roadmap
 
-当前会话只是模拟，未接真实充电、计量或支付。演示模式使用无鉴权接口，仅用于本机或可信局域网。
+1. Demo the station search, heartbeat, status, and charging session flows with four seeded chargers.
+2. Add persistence, device registration and deactivation, site administration, user identity, session ownership, and module tests.
+3. Integrate real devices with per-device identity, TLS, replay protection, command acknowledgments, and observability. Add an adapter for the deployed protocol as needed.
+4. Run multiple API replicas against shared persistent state, then add messaging, live updates, deployment, and monitoring.
+
+The demo API is unauthenticated. Use it on the local machine or a trusted network.

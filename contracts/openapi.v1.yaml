@@ -1,0 +1,149 @@
+openapi: "3.0.3"
+info:
+  title: "EV Charger Station API"
+  version: "1.0.0"
+  description: "Current local demo API for the device simulator and the Blazor server."
+servers:
+  -
+    url: "http://127.0.0.1:5081"
+paths:
+  "/health":
+    get:
+      operationId: "getHealth"
+      responses:
+        "200":
+          description: "API is responding. Empty body."
+  "/device/v1/{id}/heartbeat":
+    parameters:
+      -
+        "$ref": "#/components/parameters/ChargerId"
+    post:
+      operationId: "receiveHeartbeat"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              "$ref": "#/components/schemas/Heartbeat"
+            example:
+              condition: "Ready"
+      responses:
+        "204":
+          description: "Heartbeat accepted."
+        "400":
+          description: "Invalid condition or malformed or missing JSON body."
+        "404":
+          description: "Device ID was not found."
+        "415":
+          description: "Request body media type is unsupported."
+  "/api/v1/chargers":
+    get:
+      operationId: "listChargers"
+      description: "Lists the fleet. Ordering is unspecified. Clients may sort by distance."
+      responses:
+        "200":
+          description: "Fleet snapshot."
+          content:
+            "application/json":
+              schema:
+                type: "array"
+                items:
+                  "$ref": "#/components/schemas/Charger"
+  "/api/v1/chargers/{id}/sessions":
+    parameters:
+      -
+        "$ref": "#/components/parameters/ChargerId"
+    post:
+      operationId: "startSession"
+      description: "No request body is required. Only an Available charger can start a session."
+      responses:
+        "200":
+          description: "Session created. The response body is a JSON UUID string."
+          content:
+            "application/json":
+              schema:
+                type: "string"
+                format: "uuid"
+        "409":
+          description: "Charger is unknown or unavailable."
+  "/api/v1/chargers/{id}/sessions/{session}":
+    parameters:
+      -
+        "$ref": "#/components/parameters/ChargerId"
+      -
+        name: "session"
+        in: "path"
+        required: true
+        schema:
+          type: "string"
+          format: "uuid"
+    delete:
+      operationId: "stopSession"
+      responses:
+        "204":
+          description: "Matching session ended."
+        "404":
+          description: "Charger or matching session was not found, or the session path value was not a UUID."
+components:
+  parameters:
+    ChargerId:
+      name: "id"
+      in: "path"
+      required: true
+      description: "Case-sensitive charger ID."
+      schema:
+        type: "string"
+      example: "ev-01"
+  schemas:
+    Heartbeat:
+      type: "object"
+      required:
+        - "condition"
+      properties:
+        condition:
+          type: "string"
+          enum:
+            - "Ready"
+            - "Faulted"
+    Charger:
+      type: "object"
+      required:
+        - "id"
+        - "name"
+        - "latitude"
+        - "longitude"
+        - "kilowatts"
+        - "status"
+        - "lastSeen"
+        - "session"
+      properties:
+        id:
+          type: "string"
+        name:
+          type: "string"
+        latitude:
+          type: "number"
+          format: "double"
+        longitude:
+          type: "number"
+          format: "double"
+        kilowatts:
+          type: "integer"
+          format: "int32"
+        status:
+          type: "string"
+          enum:
+            - "Available"
+            - "Charging"
+            - "Faulted"
+            - "Offline"
+        lastSeen:
+          type: "string"
+          format: "date-time"
+          nullable: true
+          description: "UTC server receipt time of the last accepted heartbeat. Null until the first heartbeat."
+        session:
+          type: "string"
+          format: "uuid"
+          nullable: true
+          description: "Active session ID, if present. May remain set while Offline or Faulted."
