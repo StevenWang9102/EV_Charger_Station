@@ -35,8 +35,11 @@ Use the configured agent names in assignments, handoffs, and reviews. Workflow r
 
 ## Collaboration rules
 
+- Stay within the assigned scope. Preserve existing behavior and public contracts unless the accepted task explicitly changes them. Avoid unrelated refactors.
+- When changing code, follow existing conventions, reuse established helpers, and keep responsibilities focused without introducing unnecessary abstractions.
+- Run targeted checks for changed behavior and affected regressions. Report what ran, what failed, and what could not be verified; never claim an unrun check passed.
 - Use English throughout the repository, including source, identifiers, comments, UI text, logs, tests, configuration, documentation, and file and directory names. Check changed files for Chinese characters before handing off work.
-- Use separate Git branches or worktrees for concurrent coding. Preserve existing user changes. Module agents may read other modules to understand how they interact.
+- Use the assigned separate Git branch or worktree for concurrent coding. Preserve existing user changes. Module agents may read other modules to understand how they interact.
 - The [OpenAPI v1 contract](contracts/openapi.v1.yaml) and [device protocol](contracts/device-protocol.v1.md) define the public interfaces. Send proposed contract changes to `ev_orchestrator`, who reviews the changes, updates the contract, and coordinates the callers.
 - The web app uses the public API. The simulator reports through the device protocol. Heartbeats preserve active charging sessions.
 - Use geolocation coordinates for the current station search. Keep them out of business API requests and server logs. Label simulated stations as demo data.
