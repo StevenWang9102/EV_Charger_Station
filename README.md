@@ -1,6 +1,8 @@
 # EV Charger Station
 
-Install the .NET 9 SDK. From the repository root, run this command in PowerShell.
+Install the .NET 9 SDK. On Windows, double-click `Start-Demo.cmd`. It builds the demo, starts the services, and opens the browser when the web app is ready.
+
+To start from PowerShell, run this command from the repository root.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\Start-Demo.ps1

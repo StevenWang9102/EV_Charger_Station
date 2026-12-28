@@ -1,4 +1,4 @@
-param([switch]$Lan)
+param([switch]$Lan, [switch]$OpenBrowser)
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 $webHost = if ($Lan) { '0.0.0.0' } else { '127.0.0.1' }
@@ -29,6 +29,19 @@ try {
     if (!$ready) { throw 'Fleet.Api did not start.' }
     Start-DemoService 'Fleet.Web' "http://${webHost}:5080"
     Start-DemoService 'Fleet.Simulator' ''
+    if ($OpenBrowser) {
+        $webReady = $false
+        for ($i = 0; $i -lt 30; $i++) {
+            if ($processes | Where-Object HasExited) { throw 'A demo service exited.' }
+            try {
+                Invoke-WebRequest 'http://localhost:5080/' -UseBasicParsing -TimeoutSec 1 | Out-Null
+                $webReady = $true
+                break
+            } catch { Start-Sleep -Milliseconds 300 }
+        }
+        if (!$webReady) { throw 'Fleet.Web did not respond at http://localhost:5080.' }
+        Start-Process 'http://localhost:5080' -ErrorAction Continue
+    }
     Write-Host 'Open http://localhost:5080. Press Ctrl+C to stop.'
     if ($Lan) {
         [System.Net.Dns]::GetHostAddresses([System.Net.Dns]::GetHostName()) |
