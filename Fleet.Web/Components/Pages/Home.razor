@@ -8,36 +8,49 @@
 <PageTitle>Find a charger</PageTitle>
 <main class="fleet">
     <header>
-        <small>CHARGE FINDER</small>
         <h1>Find a charger</h1>
         <p>@locationLabel</p>
         <button @onclick="Locate">Use my location</button>
     </header>
     @if (message is not null) { <p role="status">@message</p> }
     @if (unreachable) { <p role="alert">Unable to refresh charger status. Retrying shortly.</p> }
-    <div class="map-panel">
-        <div class="map" @ref="map" aria-label="Charger map"></div>
-        @if (mapUnavailable) { <p role="status">Map unavailable. Stations are listed below.</p> }
-        <div class="legend"><span>Available</span><span>Charging</span><span>Faulted</span><span>Offline</span></div>
-    </div>
-    <div class="list-heading"><h2>Charging stations</h2><span>@chargers.Length stations · nearest first</span></div>
-    <section aria-label="Nearby chargers">
-        @foreach (var charger in chargers.OrderBy(Distance))
-        {
-            <article @key="charger.Id">
-                <span class="status @charger.Status.ToLowerInvariant()">@charger.Status</span>
-                <h2>@charger.Name</h2>
-                <p>@Distance(charger).ToString("0.0") km · @charger.Kilowatts kW · @charger.Id</p>
-                <button @onclick="() => Select(charger.Id)">Show on map</button> <a href="@MapLink(charger)">Directions</a>
-                @if (!unreachable && (charger.Status == "Available" || charger.Session.HasValue))
+    <div class="search-layout">
+        <div class="map-panel">
+            <div class="map" @ref="map" aria-label="Charger map"></div>
+            @if (mapUnavailable) { <p role="status">Map unavailable. The station list is still available.</p> }
+            <div class="legend"><span>Available</span><span>Charging</span><span>Faulted</span><span>Offline</span></div>
+        </div>
+        <section class="station-panel" aria-labelledby="stations-heading">
+            @{ var stations = VisibleStations(); }
+            <div class="list-heading">
+                <h2 id="stations-heading">@(mapUnavailable ? "Charging stations" : "Stations in this map area")</h2>
+                @if (stations.Length > 0) { <span>@stations.Length @(stations.Length == 1 ? "station" : "stations") · nearest first</span> }
+            </div>
+            @if (stations.Length == 0 && !unreachable)
+            {
+                <p role="status">@EmptyMessage</p>
+            }
+            <div class="station-cards">
+                @foreach (var charger in stations)
                 {
-                    <button disabled="@busy" @onclick="() => ChangeSession(charger)">
-                        @(charger.Session.HasValue ? "Stop demo session" : "Start demo session")
-                    </button>
+                    <article @key="charger.Id" class="@(selected == charger.Id ? "selected-station" : null)">
+                        <span class="status @charger.Status.ToLowerInvariant()">@charger.Status</span>
+                        <h3>@charger.Name</h3>
+                        <p>@Distance(charger).ToString("0.0") km · @charger.Kilowatts kW · @charger.Id</p>
+                        <button disabled="@mapUnavailable" aria-current="@(selected == charger.Id ? "true" : "false")"
+                                @onclick="() => ShowOnMap(charger.Id)">Show on map</button>
+                        <a href="@MapLink(charger)">Directions</a>
+                        @if (!unreachable && (charger.Status == "Available" || charger.Session.HasValue))
+                        {
+                            <button disabled="@busy" @onclick="() => ChangeSession(charger)">
+                                @(charger.Session.HasValue ? "Stop demo session" : "Start demo session")
+                            </button>
+                        }
+                    </article>
                 }
-            </article>
-        }
-    </section>
+            </div>
+        </section>
+    </div>
 </main>
 
 @code {
@@ -51,15 +64,50 @@
     private bool busy;
     private ElementReference map;
     private bool mapUnavailable;
+    private bool fleetLoaded;
+    private DotNetObjectReference<Home>? mapEvents;
+    private HashSet<string>? visibleIds;
     private string? selected;
-    private void Select(string id) => selected = selected == id ? null : id;
+
+    private Charger[] VisibleStations() => chargers
+        .Where(charger => mapUnavailable || visibleIds?.Contains(charger.Id) == true)
+        .OrderBy(Distance).ToArray();
+
+    private string EmptyMessage => !fleetLoaded || (!mapUnavailable && visibleIds is null)
+        ? "Loading charging stations…"
+        : mapUnavailable ? "No charging stations are available to display."
+        : "No chargers in this map area. Move the map or zoom out.";
+
+    [JSInvokable]
+    public Task UpdateViewport(string[] ids) => InvokeAsync(() =>
+    {
+        visibleIds = ids.ToHashSet(StringComparer.Ordinal);
+        if (selected is not null && !visibleIds.Contains(selected)) selected = null;
+        StateHasChanged();
+    });
+
+    [JSInvokable]
+    public Task SelectMapStation(string? id) => InvokeAsync(() =>
+    {
+        selected = id;
+        StateHasChanged();
+    });
+
+    private async Task ShowOnMap(string id)
+    {
+        try { await JS.InvokeVoidAsync("showChargerOnMap", lifetime.Token, map, id); }
+        catch (JSDisconnectedException) { }
+        catch (JSException) { message = "Unable to show the station on the map."; }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         try
         {
             var pins = chargers.Select(c => new { c.Id, c.Name, c.Latitude, c.Longitude, c.Kilowatts, c.Status });
-            var loaded = await JS.InvokeAsync<bool>("renderChargerMap", lifetime.Token, map, latitude, longitude, pins, selected);
+            mapEvents ??= DotNetObjectReference.Create(this);
+            var loaded = await JS.InvokeAsync<bool>("renderChargerMap", lifetime.Token, map, latitude, longitude, pins, mapEvents);
             if (loaded == mapUnavailable)
             {
                 mapUnavailable = !loaded;
@@ -88,7 +136,7 @@
 
     private async Task Refresh()
     {
-        try { chargers = await Fleet.List(lifetime.Token); unreachable = false; }
+        try { chargers = await Fleet.List(lifetime.Token); fleetLoaded = true; unreachable = false; }
         catch (HttpRequestException) { unreachable = true; }
         catch (OperationCanceledException) when (!lifetime.IsCancellationRequested) { unreachable = true; }
     }
@@ -143,7 +191,11 @@
     private static string MapLink(Charger charger) => FormattableString.Invariant(
         $"https://www.google.com/maps/dir/?api=1&destination={charger.Latitude},{charger.Longitude}");
 
-    public void Dispose() => lifetime.Cancel();
+    public void Dispose()
+    {
+        lifetime.Cancel();
+        mapEvents?.Dispose();
+    }
 }
 
 
