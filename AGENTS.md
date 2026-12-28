@@ -25,6 +25,24 @@ Use the configured agent names in assignments, handoffs, and reviews. Workflow r
 - **QA** runs the requested checks and reports reproducible findings. Tracked files stay unchanged.
 - **QA + Fix** reproduces issues, implements authorized fixes, and verifies them before integration.
 
+## Executable workflow
+
+Run the workflow from the repository root with the .NET 9 SDK, Git, and an authenticated Codex CLI on PATH.
+
+```powershell
+dotnet run --project .\tools\Workflow -- plan "Define acceptance checks for starting and stopping a demo session."
+dotnet run --project .\tools\Workflow -- qa "Verify start and stop behavior against the v1 contract."
+dotnet run --project .\tools\Workflow -- qa-fix "Reproduce and fix incorrect session state after stop."
+```
+
+The entry point reads the configured role instructions from the starting commit and runs each assigned phase in a separate Codex session. Plan and QA work from a committed snapshot. QA can build and test in its isolated worktree. Review uses read-only access.
+
+QA + Fix requires a clean checked-out branch because a successful run fast-forwards that branch locally. The workflow checks the fix against the planned write paths, commits it in isolation, and gives QA and Review separate worktrees at the exact candidate commit. Both results must identify that full commit ID. Integration requires QA Pass, Review Approved, and an unchanged target branch and base revision.
+
+A failed check goes back to Fix. Every new candidate receives fresh QA and Review results. A blocked check, invalid or mismatched result, or exhausted attempt limit stops the workflow before integration. Use `--max-attempts` to adjust the default of three and `--timeout` to set the time limit per agent in seconds. The entry point prints stage results as JSON lines and does not push.
+
+Run the workflow's simulated-agent tests with `dotnet run --project .\tools\Workflow.Tests`.
+
 ## Handoffs and integration
 
 1. The orchestrator records the requested mode, scope, acceptance criteria, module owners, and workspaces. The active session dispatches assignments when a delegated orchestrator cannot spawn agents.
