@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Build and workflow tests
+    runs-on: windows-latest
+
+    steps:
+      - name: Check out the pull request
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Install .NET 9
+        id: dotnet
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: Select the .NET 9 SDK for this run
+        env:
+          CI_DOTNET_SDK: ${{ steps.dotnet.outputs.dotnet-version }}
+        run: |
+          @{ sdk = @{ version = $env:CI_DOTNET_SDK } } | ConvertTo-Json | Set-Content -Encoding utf8 global.json
+          dotnet --version
+
+      - name: Build the application
+        run: dotnet build EV.Charger.sln --configuration Release
+
+      - name: Run simulated workflow tests
+        run: dotnet run --project tools/Workflow.Tests/Workflow.Tests.csproj --configuration Release
