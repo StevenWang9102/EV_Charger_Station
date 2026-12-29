@@ -44,6 +44,25 @@ dotnet test tests/Fleet.Api.Tests/Fleet.Api.Tests.csproj --configuration Release
 
 The API tests use an in-memory ASP.NET Core test host and a controllable clock for heartbeat expiry. They require no running demo services or real chargers.
 
+## Render deployment
+
+The repository includes a Render Blueprint for the API and web applications:
+
+- [render.yaml](render.yaml) creates `ev-charger-api` and `ev-charger-web` on the free plan.
+- Both services deploy from the `release` branch and expose `/health` checks.
+- The web app receives `FleetApi=https://ev-charger-api.onrender.com`.
+- Pushes to `release` run the GitHub Actions CI workflow before deployment.
+
+To enable the deployment:
+
+1. Create a Render account and connect this GitHub repository.
+2. In Render, create a Blueprint from [render.yaml](render.yaml).
+3. Confirm that the Blueprint branch is `release`.
+4. Use Render's **After CI Checks Pass** auto-deploy setting if the repository owner wants deployment to wait for the `CI` workflow.
+5. Push or merge to `release` to trigger the first deployment.
+
+Render free web services may spin down after inactivity. The API stores all chargers and sessions in memory; a restart resets that demo state.
+
 ## Roadmap
 
 1. Demo the station search, heartbeat, status, and charging session flows with four seeded chargers.

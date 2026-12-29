@@ -10,6 +10,7 @@ builder.Services.AddHttpClient<FleetClient>(client =>
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
 var app = builder.Build();
 app.UseAntiforgery();
+app.MapGet("/health", () => Results.Ok());
 app.MapStaticAssets();
 app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
 app.Run();
