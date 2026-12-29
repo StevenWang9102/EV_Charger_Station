@@ -75,7 +75,26 @@ try {
     Write-Host "API: $apiUrl"
     Write-Host "Web: $webUrl. Press Ctrl+C to stop."
     if ($OpenBrowser) {
-        Start-Process $webUrl -ErrorAction Continue
+        try {
+            Start-Process $webUrl -ErrorAction Stop
+        } catch {
+            # Some Windows sessions cannot launch the registered URL handler.
+            $opened = $false
+            $browserPaths = @(
+                "${env:ProgramFiles}\Google\Chrome\Application\chrome.exe"
+                "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
+            )
+            foreach ($browserPath in $browserPaths) {
+                if (Test-Path -LiteralPath $browserPath) {
+                    try {
+                        Start-Process -FilePath $browserPath -ArgumentList $webUrl -ErrorAction Stop
+                        $opened = $true
+                        break
+                    } catch { }
+                }
+            }
+            if (!$opened) { Write-Warning "Windows could not open a browser. Open $webUrl manually." }
+        }
     }
     if ($Lan) {
         [System.Net.Dns]::GetHostAddresses([System.Net.Dns]::GetHostName()) |
