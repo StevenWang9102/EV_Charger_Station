@@ -1,6 +1,7 @@
 @page "/"
 @rendermode InteractiveServer
 @implements IDisposable
+@using System.Globalization
 @using Microsoft.JSInterop
 @inject IJSRuntime JS
 @inject FleetClient Fleet
@@ -28,6 +29,15 @@
                 <span class="status @charger.Status.ToLowerInvariant()">@charger.Status</span>
                 <h2>@charger.Name</h2>
                 <p>@Distance(charger).ToString("0.0") km · @charger.Kilowatts kW · @charger.Id</p>
+                @if (charger.LastSeen is { } lastSeen)
+                {
+                    var heartbeatUtc = lastSeen.UtcDateTime;
+                    <p>Last heartbeat: <time datetime="@(heartbeatUtc.ToString("O", CultureInfo.InvariantCulture))">@(heartbeatUtc.ToString("yyyy-MM-dd HH:mm:ss 'UTC'", CultureInfo.InvariantCulture))</time></p>
+                }
+                else
+                {
+                    <p>Last heartbeat: No heartbeat received</p>
+                }
                 <button @onclick="() => Select(charger.Id)">Show on map</button> <a href="@MapLink(charger)">Directions</a>
                 @if (!unreachable && (charger.Status == "Available" || charger.Session.HasValue))
                 {
