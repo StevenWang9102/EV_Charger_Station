@@ -1,6 +1,6 @@
 using System.Net.Http.Json;
 
-using var api = new HttpClient { BaseAddress = new Uri("http://127.0.0.1:5081"), Timeout = TimeSpan.FromSeconds(5) };
+using var api = new HttpClient { BaseAddress = new Uri(Environment.GetEnvironmentVariable("FleetApi") ?? "http://127.0.0.1:5081"), Timeout = TimeSpan.FromSeconds(5) };
 using var timer = new PeriodicTimer(TimeSpan.FromSeconds(30));
 
 async Task SendHeartbeat(string id, string condition)

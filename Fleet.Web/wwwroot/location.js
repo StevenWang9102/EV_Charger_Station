@@ -1,11 +1,15 @@
-window.chargerLocation = () => new Promise((resolve, reject) => {
+window.chargerLocation = () => new Promise(resolve => {
+    if (!window.isSecureContext) {
+        resolve({ error: "insecure" });
+        return;
+    }
     if (!navigator.geolocation) {
-        reject(new Error("Geolocation unavailable"));
+        resolve({ error: "unsupported" });
         return;
     }
     navigator.geolocation.getCurrentPosition(
-        ({ coords }) => resolve([coords.latitude, coords.longitude]),
-        error => reject(new Error(error.message)),
+        ({ coords }) => resolve({ latitude: coords.latitude, longitude: coords.longitude }),
+        ({ code }) => resolve({ error: code === 1 ? "denied" : code === 3 ? "timeout" : "unavailable" }),
         { timeout: 8000, maximumAge: 30000 }
     );
 });
