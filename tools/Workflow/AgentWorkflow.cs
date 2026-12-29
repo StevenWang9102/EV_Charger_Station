@@ -4,7 +4,9 @@ using System.Text.Json.Serialization;
 namespace Workflow;
 
 internal sealed record Plan(string Scope, string[] Assignments, string[] AcceptanceCriteria, string[] WritePaths);
-internal sealed record Verdict(string Revision, string Status, string[] Evidence);
+internal sealed record ReviewFinding(string Severity, string File, int Line, string Impact, string RequiredChange);
+internal sealed record Verdict(string Revision, string Status, string[] Evidence,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ReviewFinding[]? Findings = null);
 
 internal sealed class AgentWorkflow(string repo, string scratch, AgentRunner runAgent, TextWriter output)
 {
@@ -19,6 +21,24 @@ internal sealed class AgentWorkflow(string repo, string scratch, AgentRunner run
     private static readonly string[] QaStatuses = ["pass", "fail", "blocked"];
     private static readonly string[] ReviewStatuses = ["approved", "changes_requested", "blocked"];
     private static readonly string[] FixStatuses = ["ready", "blocked"];
+    private static readonly object ReviewFindings = new
+    {
+        type = "array",
+        items = new
+        {
+            type = "object",
+            additionalProperties = false,
+            required = new[] { "severity", "file", "line", "impact", "required_change" },
+            properties = new
+            {
+                severity = new { type = "string", @enum = new[] { "blocking", "non_blocking" } },
+                file = Text,
+                line = new { type = "integer" },
+                impact = Text,
+                required_change = Text,
+            },
+        },
+    };
     private static readonly Dictionary<string, object> PlanProperties = new()
     {
         ["scope"] = Text,
@@ -125,7 +145,8 @@ internal sealed class AgentWorkflow(string repo, string scratch, AgentRunner run
         var qaCheck = CheckAsync("QA_agent", $"qa-{attempt}", qa.Path, "workspace-write", QaStatuses, context,
             "Run the original reproduction and relevant regression checks on this candidate revision.");
         var reviewCheck = CheckAsync("Review_agent", $"review-{attempt}", review.Path, "read-only", ReviewStatuses, context,
-            "Review the diff from base_revision to revision and check the proposed verification scope.");
+            "Review the diff and affected callers from base_revision to revision. Apply AGENTS.md's review standard. "
+            + "Return concrete evidence and structured findings for this revision.");
         await Task.WhenAll(qaCheck, reviewCheck);
         return (await qaCheck, await reviewCheck);
     }
@@ -141,15 +162,34 @@ internal sealed class AgentWorkflow(string repo, string scratch, AgentRunner run
             ["status"] = new { type = "string", @enum = statuses },
             ["evidence"] = TextList,
         };
+        if (role == "Review_agent")
+            properties["findings"] = ReviewFindings;
         var response = await runAgent(new AgentRequest(role, stage, workspace, sandbox, properties, context, instruction));
         Git.RequireRevision(workspace, expected);
         var verdict = response.Deserialize<Verdict>(Json);
         if (verdict is null || verdict.Revision != expected || !statuses.Contains(verdict.Status)
             || !ValidList(verdict.Evidence) || verdict.Evidence.Length == 0)
             throw new WorkflowException($"{role} returned invalid evidence for revision {expected}.");
+        if (role == "Review_agent")
+            ValidateReview(verdict);
         if (role != "Implementer_agent")
             Git.RequireClean(workspace, trackedOnly: true);
         return verdict;
+    }
+
+    private static void ValidateReview(Verdict review)
+    {
+        if (review.Findings is null || review.Findings.Any(finding => finding is null
+            || finding.Severity is not ("blocking" or "non_blocking")
+            || !IsRepositoryPath(finding.File) || finding.Line < 1
+            || string.IsNullOrWhiteSpace(finding.Impact) || string.IsNullOrWhiteSpace(finding.RequiredChange)))
+            throw new WorkflowException("Review_agent must provide structured findings with severity, file, line, impact, and action.");
+
+        var hasBlocker = review.Findings.Any(finding => finding.Severity == "blocking");
+        if (review.Status == "approved" && hasBlocker)
+            throw new WorkflowException("Review_agent cannot approve a revision with a blocking finding.");
+        if (review.Status == "changes_requested" && !hasBlocker)
+            throw new WorkflowException("Review_agent must give a blocking finding when requesting changes.");
     }
 
     private static Plan ValidatePlan(JsonElement response)
@@ -161,11 +201,15 @@ internal sealed class AgentWorkflow(string repo, string scratch, AgentRunner run
             throw new WorkflowException("The orchestrator returned an invalid plan.");
         foreach (var path in plan.WritePaths)
         {
-            if (path.Contains('\\') || path.Contains(':') || path.Split('/').Any(part => part is "" or "." or ".."))
+            if (!IsRepositoryPath(path))
                 throw new WorkflowException($"Invalid planned write path: {path}");
         }
         return plan;
     }
+
+    private static bool IsRepositoryPath(string? path) =>
+        !string.IsNullOrWhiteSpace(path) && !path.Contains('\\') && !path.Contains(':')
+        && path.Split('/').All(part => part is not ("" or "." or ".."));
 
     private static bool ValidList(string[]? values) =>
         values is not null && values.All(value => !string.IsNullOrWhiteSpace(value));

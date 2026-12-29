@@ -31,13 +31,35 @@ using Workflow;
     }),
     ("Both checks repeat on a revised candidate", async fixture =>
     {
-        fixture.Overrides["review-1"] = result => result with { Status = "changes_requested" };
+        fixture.Overrides["review-1"] = result => result with
+        {
+            Status = "changes_requested",
+            Findings = [BlockingFinding()],
+        };
         Check(await fixture.RunAsync("qa-fix") == 0, "Second candidate was not integrated.");
         var first = fixture.Calls["qa-1"].Revision;
         var second = fixture.Calls["qa-2"].Revision;
         Check(first != second && second == fixture.Calls["review-2"].Revision, "A check reused a stale revision.");
         Check(second == Git.Revision(fixture.Repo), "Integration did not use the second candidate.");
         Check(Git.Run(fixture.Repo, "rev-parse", "HEAD^").Trim() == fixture.Base, "A rejected candidate entered history.");
+    }),
+    ("Blocking findings reject approval even when QA passes", async fixture =>
+    {
+        fixture.Overrides["review-1"] = result => result with { Findings = [BlockingFinding()] };
+        await Reject(() => fixture.RunAsync("qa-fix"), "cannot approve");
+        fixture.Unchanged();
+    }),
+    ("Review rejection requires a blocking finding", async fixture =>
+    {
+        fixture.Overrides["review-1"] = result => result with { Status = "changes_requested" };
+        await Reject(() => fixture.RunAsync("qa-fix"), "must give a blocking finding");
+        fixture.Unchanged();
+    }),
+    ("Approval must include the findings list", async fixture =>
+    {
+        fixture.Overrides["review-1"] = result => result with { Findings = null };
+        await Reject(() => fixture.RunAsync("qa-fix"), "must provide structured findings");
+        fixture.Unchanged();
     }),
     ("Blocked and failed checks prevent integration", async fixture =>
     {
@@ -64,6 +86,9 @@ foreach (var test in tests)
     Console.WriteLine($"PASS {test.Name}");
 }
 Console.WriteLine($"{tests.Length} workflow checks passed.");
+
+static ReviewFinding BlockingFinding() =>
+    new("blocking", "station.txt", 1, "Regresses the expected station state.", "Preserve the agreed state.");
 
 static void Check(bool condition, string message)
 {
@@ -134,7 +159,8 @@ internal sealed class Fixture : IDisposable
         };
         if (request.Role == "Implementer_agent")
             File.WriteAllText(Path.Combine(request.Workspace, FixFile), request.Stage + "\n");
-        var verdict = new Verdict((string)request.Context["revision"], status, ["Simulated evidence"]);
+        var verdict = new Verdict((string)request.Context["revision"], status, ["Simulated evidence"],
+            request.Role == "Review_agent" ? [] : null);
         if (Overrides.TryGetValue(request.Stage, out var apply))
             verdict = apply(verdict);
         return Result(verdict);
