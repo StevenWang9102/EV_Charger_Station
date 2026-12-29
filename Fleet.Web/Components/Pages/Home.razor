@@ -8,46 +8,55 @@
 
 <PageTitle>Find a charger</PageTitle>
 <main class="fleet">
-    <header>
-        <small>CHARGE FINDER</small>
-        <h1>Find a charger</h1>
-        <p>@locationLabel</p>
-        <button @onclick="Locate">Use my location</button>
-    </header>
-    @if (message is not null) { <p role="status">@message</p> }
-    @if (unreachable) { <p role="alert">Unable to refresh charger status. Retrying shortly.</p> }
     <div class="map-panel">
         <div class="map" @ref="map" aria-label="Charger map"></div>
-        @if (mapUnavailable) { <p role="status">Map unavailable. Stations are listed below.</p> }
+        @if (mapUnavailable) { <p role="status">Map unavailable. Use the station list for directions.</p> }
         <div class="legend"><span>Available</span><span>Charging</span><span>Faulted</span><span>Offline</span></div>
     </div>
-    <div class="list-heading"><h2>Charging stations</h2><span>@chargers.Length stations · nearest first</span></div>
-    <section aria-label="Nearby chargers">
-        @foreach (var charger in chargers.OrderBy(Distance))
-        {
-            <article @key="charger.Id">
-                <span class="status @charger.Status.ToLowerInvariant()">@charger.Status</span>
-                <h2>@charger.Name</h2>
-                <p>@Distance(charger).ToString("0.0") km · @charger.Kilowatts kW · @charger.Id</p>
-                @if (charger.LastSeen is { } lastSeen)
-                {
-                    var heartbeatUtc = lastSeen.UtcDateTime;
-                    <p>Last heartbeat: <time datetime="@(heartbeatUtc.ToString("O", CultureInfo.InvariantCulture))">@(heartbeatUtc.ToString("yyyy-MM-dd HH:mm:ss 'UTC'", CultureInfo.InvariantCulture))</time></p>
-                }
-                else
-                {
-                    <p>Last heartbeat: No heartbeat received</p>
-                }
-                <button @onclick="() => Select(charger.Id)">Show on map</button> <a href="@MapLink(charger)">Directions</a>
-                @if (!unreachable && (charger.Status == "Available" || charger.Session.HasValue))
-                {
-                    <button disabled="@busy" @onclick="() => ChangeSession(charger)">
-                        @(charger.Session.HasValue ? "Stop demo session" : "Start demo session")
-                    </button>
-                }
-            </article>
-        }
-    </section>
+    <aside aria-label="Charger finder">
+        <header>
+            <small>DEMO STATIONS</small>
+            <h1>Find a charger</h1>
+            <div class="location">
+                <span>@locationLabel</span>
+                <button @onclick="Locate">Use my location</button>
+            </div>
+            @if (message is not null) { <p role="status">@message</p> }
+            @if (unreachable) { <p role="alert">Status may be outdated. Retrying shortly.</p> }
+            <div class="filters">
+                <strong>@chargers.Count(c => c.Status == "Available") of @chargers.Length available</strong>
+                <label><input type="checkbox" @bind="availableOnly" @bind:after="ClearSelection" /> Available only</label>
+            </div>
+        </header>
+        <section aria-label="Nearby chargers">
+            @if (!loadedFleet && !unreachable) { <p>Loading stations…</p> }
+            else if (loadedFleet && !VisibleChargers.Any()) { <p>No matching stations.</p> }
+            @foreach (var charger in VisibleChargers.OrderBy(Distance))
+            {
+                <article @key="charger.Id" class="@(selected == charger.Id ? "selected" : null)">
+                    <span class="status @charger.Status.ToLowerInvariant()">@charger.Status</span>
+                    <h2>@charger.Name</h2>
+                    <p>@Distance(charger).ToString("0.0") km · @charger.Kilowatts kW · @charger.Id</p>
+                    @if (charger.LastSeen is { } lastSeen)
+                    {
+                        var heartbeatUtc = lastSeen.UtcDateTime;
+                        <p>Last heartbeat: <time datetime="@(heartbeatUtc.ToString("O", CultureInfo.InvariantCulture))">@(heartbeatUtc.ToString("yyyy-MM-dd HH:mm:ss 'UTC'", CultureInfo.InvariantCulture))</time></p>
+                    }
+                    else
+                    {
+                        <p>Last heartbeat: No heartbeat received</p>
+                    }
+                    <button @onclick="() => Select(charger.Id)">@(selected == charger.Id ? "Hide details" : "Show on map")</button> <a href="@MapLink(charger)">Directions</a>
+                    @if (!unreachable && (charger.Status == "Available" || charger.Session.HasValue))
+                    {
+                        <button disabled="@busy" @onclick="() => ChangeSession(charger)">
+                            @(charger.Session.HasValue ? "Stop demo session" : "Start demo session")
+                        </button>
+                    }
+                </article>
+            }
+        </section>
+    </aside>
 </main>
 
 @code {
@@ -61,15 +70,21 @@
     private bool busy;
     private ElementReference map;
     private bool mapUnavailable;
+    private bool loadedFleet;
+    private bool availableOnly;
+    private int locationRevision;
+    private IEnumerable<Charger> VisibleChargers =>
+        chargers.Where(c => !availableOnly || c.Status == "Available");
     private string? selected;
+    private void ClearSelection() => selected = null;
     private void Select(string id) => selected = selected == id ? null : id;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         try
         {
-            var pins = chargers.Select(c => new { c.Id, c.Name, c.Latitude, c.Longitude, c.Kilowatts, c.Status });
-            var loaded = await JS.InvokeAsync<bool>("renderChargerMap", lifetime.Token, map, latitude, longitude, pins, selected);
+            var pins = VisibleChargers.Select(c => new { c.Id, c.Name, c.Latitude, c.Longitude, c.Kilowatts, c.Status });
+            var loaded = await JS.InvokeAsync<bool>("renderChargerMap", lifetime.Token, map, latitude, longitude, pins, selected, locationRevision);
             if (loaded == mapUnavailable)
             {
                 mapUnavailable = !loaded;
@@ -98,7 +113,13 @@
 
     private async Task Refresh()
     {
-        try { chargers = await Fleet.List(lifetime.Token); unreachable = false; }
+        try
+        {
+            chargers = await Fleet.List(lifetime.Token);
+            loadedFleet = true;
+            unreachable = false;
+            if (!VisibleChargers.Any(c => c.Id == selected)) ClearSelection();
+        }
         catch (HttpRequestException) { unreachable = true; }
         catch (OperationCanceledException) when (!lifetime.IsCancellationRequested) { unreachable = true; }
     }
@@ -118,6 +139,8 @@
             latitude = coordinates[0];
             longitude = coordinates[1];
             locationLabel = "Your location";
+            locationRevision++;
+            ClearSelection();
             message = null;
         }
         catch (JSException)
@@ -155,5 +178,3 @@
 
     public void Dispose() => lifetime.Cancel();
 }
-
-

@@ -1,5 +1,5 @@
 const instances = new WeakMap();
-window.renderChargerMap = (element, lat, lng, chargers, selected) => {
+window.renderChargerMap = (element, lat, lng, chargers, selected, locationRevision = 0) => {
     if (!window.L) return false;
     let state = instances.get(element);
     if (!state) {
@@ -11,11 +11,11 @@ window.renderChargerMap = (element, lat, lng, chargers, selected) => {
         instances.set(element, state);
     }
     const {map, markers} = state;
-    const key = JSON.stringify([lat, lng, selected, chargers]);
+    const key = JSON.stringify([lat, lng, selected, locationRevision, chargers]);
     if (key === state.key) return true;
     state.key = key;
     markers.clearLayers();
-    const position = lat + "," + lng;
+    const position = [lat, lng, locationRevision].join(",");
     if (position !== state.position) map.setView([lat, lng], 13);
     state.position = position;
     L.circleMarker([lat, lng], {radius: 8, color: "white", weight: 3, fillColor: "#2976ea", fillOpacity: 1})
@@ -32,9 +32,16 @@ window.renderChargerMap = (element, lat, lng, chargers, selected) => {
         const marker = L.circleMarker([charger.latitude, charger.longitude], {
             radius: 11, color: "white", weight: 3, fillColor: colors[charger.status] ?? colors.Offline, fillOpacity: 1
         }).bindPopup(label).addTo(markers);
-        if (charger.id === selected) marker.openPopup();
+        if (charger.id === selected) {
+            if (state.selected !== selected) {
+                map.setView([charger.latitude, charger.longitude], 15);
+                element.scrollIntoView({block: "nearest"});
+            }
+            marker.openPopup();
+        }
     }
-    if (!state.fitted && chargers.length && Math.abs(lat - 37.779) < .05 && Math.abs(lng + 122.419) < .05) {
+    state.selected = selected;
+    if (!selected && !locationRevision && !state.fitted && chargers.length && Math.abs(lat - 37.779) < .05 && Math.abs(lng + 122.419) < .05) {
         map.fitBounds([[lat, lng], ...chargers.map(c => [c.latitude, c.longitude])], {padding: [24, 24], maxZoom: 14});
         state.fitted = true;
     }
