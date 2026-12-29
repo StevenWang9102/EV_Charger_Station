@@ -7,16 +7,17 @@
     <base href="/" />
     <link rel="stylesheet" href="@Assets["app.css"]" />
     <link rel="stylesheet" href="@Assets["Fleet.Web.styles.css"]" />
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" /><ImportMap />
+    <link rel="stylesheet" href="@Assets["vendor/leaflet/leaflet.css"]" />
+    <ImportMap />
     <HeadOutlet />
 </head>
 
 <body>
     <Routes />
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script src="map.js"></script><script src="location.js"></script>
+    <script src="@Assets["vendor/leaflet/leaflet.js"]"></script>
+    <script src="@Assets["map.js"]"></script>
+    <script src="@Assets["location.js"]"></script>
     <script src="_framework/blazor.web.js"></script>
 </body>
 
 </html>
-
-

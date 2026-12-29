@@ -6,8 +6,13 @@ const http = require('node:http');
 
 async function run(url) {
     const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL });
+    let apiAvailable = true;
     const api = http.createServer((request, response) => {
         assert.equal(request.url, '/api/v1/chargers');
+        if (!apiAvailable) {
+            response.writeHead(503).end();
+            return;
+        }
         response.setHeader('Content-Type', 'application/json');
         response.end(JSON.stringify(['Offline', 'Available', 'Charging', 'Faulted'].map((status, i) => ({
             id: 'EV' + i, name: 'Station ' + i, status, kilowatts: 50,
@@ -16,11 +21,13 @@ async function run(url) {
     });
     try {
         api.listen(15981, '127.0.0.1');
+        await new Promise(resolve => api.once('listening', resolve));
         const page = await browser.newPage({
             permissions: ['geolocation'], geolocation: { latitude: 37.789, longitude: -122.419 }
         });
         page.setDefaultTimeout(12000);
         await page.route('https://tile.openstreetmap.org/**', route => route.abort());
+        await page.route('https://unpkg.com/**', route => route.abort());
         await page.goto(url);
         await page.getByText('Your location', { exact: false }).first().waitFor();
         const cards = page.locator('aside article');
@@ -37,6 +44,21 @@ async function run(url) {
         await page.setViewportSize({ width: 390, height: 844 });
         assert.ok((await cards.first().boundingBox()).y >= (await map.boundingBox()).height);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        apiAvailable = false;
+        const denied = await browser.newPage();
+        denied.setDefaultTimeout(12000);
+        await denied.route('https://**/*', route => route.abort());
+        await denied.addInitScript(() => {
+            navigator.geolocation.getCurrentPosition = (_, fail) => fail({ code: 1 });
+        });
+        await denied.goto(url);
+        await denied.getByText(/Location access was denied/).waitFor();
+        await denied.getByText('Availability unknown').waitFor();
+        await denied.getByRole('alert').filter({ hasText: /Cannot reach the charger API/ }).waitFor();
+        await denied.locator('.leaflet-container').waitFor();
+        assert.equal(await denied.locator('#blazor-error-ui').isVisible(), false);
+        apiAvailable = true;
+        await denied.locator('aside article').nth(3).waitFor();
         console.log('Charger map checks passed');
     } finally {
         api.close();

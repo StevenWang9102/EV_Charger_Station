@@ -1,6 +1,7 @@
 using Fleet.Web.Components;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.WebHost.UseStaticWebAssets();
 builder.Services.AddHttpClient<FleetClient>(client =>
 {
     client.BaseAddress = new Uri(builder.Configuration["FleetApi"] ?? "http://127.0.0.1:5081");
