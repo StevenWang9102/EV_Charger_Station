@@ -8,7 +8,7 @@ To start from PowerShell, run this command from the repository root.
 powershell -ExecutionPolicy Bypass -File .\Start-Demo.ps1
 ```
 
-Open [http://localhost:5080](http://localhost:5080/). Press Ctrl+C in the launcher window to stop the three processes.
+The default Web address is [http://localhost:5080](http://localhost:5080/). If a default port is busy, the launcher picks a free port and prints the actual addresses. Press Ctrl+C in the launcher window to stop the three services.
 
 To open the demo on a phone connected to the same network, append `-Lan` and use the address printed by the script. Windows Firewall must allow inbound TCP port 5080. The demo location works over LAN HTTP. Phone geolocation requires trusted HTTPS. On the computer, the browser can grant location access to localhost.
 

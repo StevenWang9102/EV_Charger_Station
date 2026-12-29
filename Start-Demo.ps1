@@ -41,32 +41,53 @@ function Wait-DemoService([System.Diagnostics.Process]$process, [string]$project
     }
 }
 
+function Get-DemoPort([int]$preferred, [System.Net.IPAddress]$address, [int]$reserved = 0) {
+    foreach ($port in $preferred, 0) {
+        do {
+            $listener = [System.Net.Sockets.TcpListener]::new($address, $port)
+            try {
+                $listener.Start()
+                $actualPort = $listener.LocalEndpoint.Port
+                if ($actualPort -ne $reserved) { return $actualPort }
+            } catch [System.Net.Sockets.SocketException] {
+                if ($port -eq 0) { throw }
+                break
+            } finally {
+                $listener.Stop()
+            }
+        } while ($port -eq 0)
+    }
+}
+
+$originalApi = $env:FleetApi
+$apiPort = Get-DemoPort 5081 ([System.Net.IPAddress]::Loopback)
+$webAddress = if ($Lan) { [System.Net.IPAddress]::Any } else { [System.Net.IPAddress]::Loopback }
+$webPort = Get-DemoPort 5080 $webAddress $apiPort
+$apiUrl = "http://127.0.0.1:$apiPort"
+$webUrl = "http://localhost:$webPort"
 try {
-    foreach ($port in 5080, 5081) {
-        $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Any, $port)
-        try { $listener.Start() }
-        catch { throw "Cannot bind demo port ${port}. Stop the process using it and retry. $($_.Exception.Message)" }
-        finally { $listener.Stop() }
-    }
-    $api = Start-DemoService 'Fleet.Api' 'http://127.0.0.1:5081'
-    Wait-DemoService $api 'Fleet.Api' 'http://127.0.0.1:5081/health'
-    $web = Start-DemoService 'Fleet.Web' "http://${webHost}:5080"
-    Wait-DemoService $web 'Fleet.Web' 'http://127.0.0.1:5080/'
+    $env:FleetApi = $apiUrl
+    $api = Start-DemoService 'Fleet.Api' $apiUrl
+    Wait-DemoService $api 'Fleet.Api' "$apiUrl/health"
+    $web = Start-DemoService 'Fleet.Web' "http://${webHost}:$webPort"
     $null = Start-DemoService 'Fleet.Simulator' ''
+    Wait-DemoService $web 'Fleet.Web' "http://127.0.0.1:$webPort/"
+    Write-Host "API: $apiUrl"
+    Write-Host "Web: $webUrl. Press Ctrl+C to stop."
     if ($OpenBrowser) {
-        Start-Process 'http://localhost:5080' -ErrorAction Continue
+        Start-Process $webUrl -ErrorAction Continue
     }
-    Write-Host 'Open http://localhost:5080. Press Ctrl+C to stop.'
     if ($Lan) {
         [System.Net.Dns]::GetHostAddresses([System.Net.Dns]::GetHostName()) |
             Where-Object { $_.AddressFamily -eq 'InterNetwork' } |
-            ForEach-Object { Write-Host "Phone on the same network: http://${_}:5080" }
+            ForEach-Object { Write-Host "Phone on the same network: http://${_}:$webPort" }
     }
     while ($true) {
         Start-Sleep -Seconds 1
         if ($processes | Where-Object HasExited) { throw 'A demo service exited.' }
     }
 } finally {
+    $env:FleetApi = $originalApi
     foreach ($process in $processes) {
         if (!$process.HasExited) { Stop-Process -Id $process.Id }
     }
