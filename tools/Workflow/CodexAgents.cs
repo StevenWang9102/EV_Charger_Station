@@ -17,7 +17,7 @@ internal sealed class CodexAgents(string repo, string baseRevision, string scrat
 {
     private readonly string[] command = ResolveCommand();
     private readonly Dictionary<string, string> configurations =
-        new[] { "ev_orchestrator", "ev_qa", "ev_fix", "ev_review" }.ToDictionary(
+        new[] { "Orchestrator_agent", "QA_agent", "Implementer_agent", "Review_agent" }.ToDictionary(
             role => role, role => Git.Run(repo, "show", $"{baseRevision}:.codex/agents/{role}.toml"));
 
     internal async Task<JsonElement> RunAsync(AgentRequest request)
