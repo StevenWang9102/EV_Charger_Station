@@ -10,7 +10,7 @@
 <main class="fleet">
     <div class="map-panel">
         <div class="map" @ref="map" aria-label="Charger map"></div>
-        @if (mapUnavailable) { <p role="status">Map unavailable. Use the station list for directions.</p> }
+        @if (mapUnavailable) { <p role="status">Map controls failed to load. Use the station list for directions.</p> }
         <div class="legend"><span>Available</span><span>Charging</span><span>Faulted</span><span>Offline</span></div>
     </div>
     <aside aria-label="Charger finder">
@@ -22,9 +22,9 @@
                 <button @onclick="Locate">Use my location</button>
             </div>
             @if (message is not null) { <p role="status">@message</p> }
-            @if (unreachable) { <p role="alert">Status may be outdated. Retrying shortly.</p> }
+            @if (unreachable) { <p role="alert">@(loadedFleet ? "Charger status may be outdated. Retrying…" : "Cannot reach the charger API. Check that Fleet.Api is running. Retrying…")</p> }
             <div class="filters">
-                <strong>@chargers.Count(c => c.Status == "Available") of @chargers.Length available</strong>
+                <strong>@(loadedFleet ? $"{chargers.Count(c => c.Status == "Available")} of {chargers.Length} available" : "Availability unknown")</strong>
                 <label><input type="checkbox" @bind="availableOnly" @bind:after="ClearSelection" /> Available only</label>
             </div>
         </header>
@@ -131,21 +131,37 @@
         catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
     }
 
+    private sealed record LocationResult(double? Latitude, double? Longitude, string? Error);
+
     private async Task Locate()
     {
         try
         {
-            var coordinates = await JS.InvokeAsync<double[]>("chargerLocation", lifetime.Token);
-            latitude = coordinates[0];
-            longitude = coordinates[1];
+            var result = await JS.InvokeAsync<LocationResult>("chargerLocation", lifetime.Token);
+            if (result is not { Latitude: double lat, Longitude: double lon })
+            {
+                message = result?.Error switch
+                {
+                    "denied" => "Location access was denied. Allow it in your browser and try again.",
+                    "insecure" => "Use HTTPS or localhost to enable location access.",
+                    "unsupported" => "This browser does not support location access.",
+                    "timeout" => "Location lookup timed out. Try again.",
+                    _ => "Your browser could not determine your location. Try again."
+                };
+                return;
+            }
+            latitude = lat;
+            longitude = lon;
             locationLabel = "Your location";
             locationRevision++;
             ClearSelection();
             message = null;
         }
+        catch (JSDisconnectedException) { }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
         catch (JSException)
         {
-            message = "Location unavailable. Enable location access and use HTTPS or localhost.";
+            message = "Location controls failed to load. Reload the page and try again.";
         }
     }
 
