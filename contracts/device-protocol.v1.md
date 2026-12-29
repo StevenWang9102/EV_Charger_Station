@@ -32,4 +32,4 @@ Only an `Available` charger can start a session. Checking status and creating th
 
 ## Demo scope
 
-The simulator reports `Ready` for ev-01 and ev-02 and `Faulted` for ev-03. It sends no heartbeat for ev-04. The charger directory is seeded with San Francisco locations and state is kept in memory. The unauthenticated API is intended for a local or trusted network demo. Real device integration requires authentication, TLS, command acknowledgments, and persistent storage.
+The simulator reports `Ready` for ev-01 and ev-02 and `Faulted` for ev-03. It sends no heartbeat for ev-04. The default charger catalog also includes Auckland and Greater Wellington. The API and simulator load the directory from the same configurable JSON catalog. Status and sessions are kept in memory. The unauthenticated API is intended for a local or trusted network demo. Real device integration requires authentication, TLS, command acknowledgments, and persistent storage.

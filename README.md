@@ -26,7 +26,7 @@ The API keeps device state and sessions in memory and protects both with the sam
 
 Refer to the [OpenAPI contract](contracts/openapi.v1.yaml) for routes, payloads, and status codes, and the [device protocol](contracts/device-protocol.v1.md) for heartbeat timing and state transitions. [AGENTS.md](AGENTS.md) defines module ownership and repository conventions.
 
-The page refreshes charger status every five seconds. The map starts near the simulated San Francisco stations and can center on an authorized browser location. The list orders stations by straight-line distance. The session controls simulate charging and do not connect to hardware, metering, or payment services.
+The page refreshes charger status every five seconds. The map starts in Auckland and can center on an authorized browser location. The list orders stations by straight-line distance. The session controls simulate charging and do not connect to hardware, metering, or payment services.
 
 ## Pull request checks
 
@@ -52,3 +52,9 @@ The API tests use an in-memory ASP.NET Core test host and a controllable clock f
 4. Run multiple API replicas against shared persistent state, then add messaging, live updates, deployment, and monitoring.
 
 The demo API is unauthenticated. Use it on the local machine or a trusted network.
+
+## Configure demo chargers
+
+Edit `config/chargers.json` and restart the demo to add, remove, or update stations. Each entry defines a unique ID, display name, latitude and longitude in decimal degrees, power in kW, and a simulation condition. Use `Ready` to report availability, `Faulted` to report a fault, or `Offline` to withhold heartbeats. The default catalog includes five simulated chargers in Auckland, five in Greater Wellington, and four in San Francisco.
+
+For an existing build or deployment, set `FleetChargerCatalog` to the absolute path of a custom JSON file before starting the API and simulator, or before launching `Start-Demo.cmd`. Both services read the catalog at startup. The API's runtime status and sessions are still derived from heartbeats and session requests.
