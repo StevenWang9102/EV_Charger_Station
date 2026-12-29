@@ -1,5 +1,6 @@
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton(ChargerCatalog.Load());
 builder.Services.AddSingleton<Fleet>();
 var app = builder.Build();
 app.MapGet("/health", () => Results.Ok());
