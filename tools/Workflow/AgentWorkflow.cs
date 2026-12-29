@@ -49,9 +49,9 @@ internal sealed class AgentWorkflow(string repo, string scratch, AgentRunner run
         using (var baseline = new Worktree(repo, scratch, "baseline", baseRevision))
         {
             var response = await runAgent(new AgentRequest(
-                "ev_orchestrator", "plan", baseline.Path, "read-only", PlanProperties, context,
+                "Orchestrator_agent", "plan", baseline.Path, "read-only", PlanProperties, context,
                 """
-                Plan only. Identify scope, assignments, module owners, and concrete acceptance criteria.
+                Plan only. Identify scope, role assignments, affected modules, and concrete acceptance criteria.
                 For qa-fix, list the narrowest repository-relative files or directories a fix may change
                 in write_paths, using forward slashes. Otherwise, return an empty write_paths list.
                 """));
@@ -64,7 +64,7 @@ internal sealed class AgentWorkflow(string repo, string scratch, AgentRunner run
 
             context["plan"] = plan;
             findings = await CheckAsync(
-                "ev_qa", "baseline-qa", baseline.Path, "workspace-write", QaStatuses, context,
+                "QA_agent", "baseline-qa", baseline.Path, "workspace-write", QaStatuses, context,
                 "Test the acceptance criteria. Report fail only for a reproduced issue within scope. "
                 + "Include reproduction steps, expected and actual behavior, and check results.");
             Publish("baseline-qa", findings);
@@ -83,7 +83,7 @@ internal sealed class AgentWorkflow(string repo, string scratch, AgentRunner run
         {
             context["revision"] = candidate;
             var fixedResult = await CheckAsync(
-                "ev_fix", $"fix-{attempt}", fix.Path, "workspace-write", FixStatuses, context,
+                "Implementer_agent", $"fix-{attempt}", fix.Path, "workspace-write", FixStatuses, context,
                 "Fix the reproduced defect within plan.write_paths. Address prior feedback and self-check. "
                 + "Report the starting revision and leave edits unstaged.");
             Publish($"fix-{attempt}", fixedResult);
@@ -122,9 +122,9 @@ internal sealed class AgentWorkflow(string repo, string scratch, AgentRunner run
     {
         using var qa = new Worktree(repo, scratch, $"qa-{attempt}", candidate);
         using var review = new Worktree(repo, scratch, $"review-{attempt}", candidate);
-        var qaCheck = CheckAsync("ev_qa", $"qa-{attempt}", qa.Path, "workspace-write", QaStatuses, context,
+        var qaCheck = CheckAsync("QA_agent", $"qa-{attempt}", qa.Path, "workspace-write", QaStatuses, context,
             "Run the original reproduction and relevant regression checks on this candidate revision.");
-        var reviewCheck = CheckAsync("ev_review", $"review-{attempt}", review.Path, "read-only", ReviewStatuses, context,
+        var reviewCheck = CheckAsync("Review_agent", $"review-{attempt}", review.Path, "read-only", ReviewStatuses, context,
             "Review the diff from base_revision to revision and check the proposed verification scope.");
         await Task.WhenAll(qaCheck, reviewCheck);
         return (await qaCheck, await reviewCheck);
@@ -147,7 +147,7 @@ internal sealed class AgentWorkflow(string repo, string scratch, AgentRunner run
         if (verdict is null || verdict.Revision != expected || !statuses.Contains(verdict.Status)
             || !ValidList(verdict.Evidence) || verdict.Evidence.Length == 0)
             throw new WorkflowException($"{role} returned invalid evidence for revision {expected}.");
-        if (role != "ev_fix")
+        if (role != "Implementer_agent")
             Git.RequireClean(workspace, trackedOnly: true);
         return verdict;
     }

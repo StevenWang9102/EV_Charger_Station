@@ -122,17 +122,17 @@ internal sealed class Fixture : IDisposable
         if (request.Stage == "plan")
         {
             var paths = (string)request.Context["mode"] == "qa-fix" ? new[] { "station.txt" } : [];
-            return Result(new Plan("Station state", ["ev_qa verifies station state."],
+            return Result(new Plan("Station state", ["QA_agent verifies station state."],
                 ["The station state is correct."], paths));
         }
 
         var status = request.Role switch
         {
-            "ev_fix" => "ready",
-            "ev_review" => "approved",
+            "Implementer_agent" => "ready",
+            "Review_agent" => "approved",
             _ => request.Stage == "baseline-qa" ? "fail" : "pass",
         };
-        if (request.Role == "ev_fix")
+        if (request.Role == "Implementer_agent")
             File.WriteAllText(Path.Combine(request.Workspace, FixFile), request.Stage + "\n");
         var verdict = new Verdict((string)request.Context["revision"], status, ["Simulated evidence"]);
         if (Overrides.TryGetValue(request.Stage, out var apply))
