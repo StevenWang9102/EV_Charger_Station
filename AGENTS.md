@@ -46,8 +46,16 @@ Run the workflow's simulated-agent tests with `dotnet run --project .\tools\Work
 1. The orchestrator records the requested mode, scope, acceptance criteria, affected modules, and workspaces. The active session dispatches assignments when a delegated orchestrator cannot spawn agents.
 2. QA records the tested revision and environment, reproduction steps, expected and actual behavior, and evidence. QA mode ends with this report.
 3. In QA + Fix mode, the orchestrator assigns each fix to `Implementer_agent` with explicit module and file scope. The implementer returns the revision or diff, the affected files, self-check results, and open issues.
-4. QA verifies the fix and relevant regressions. Review inspects the same revision independently of the author. These checks may run in parallel. QA reports Pass, Fail, or Blocked. Review reports Approved or Changes requested with concrete findings.
+4. QA verifies the fix and relevant regressions. Review inspects the same revision independently of the author. These checks may run in parallel. QA reports Pass, Fail, or Blocked. Review reports Approved, Changes requested, or Blocked under the review standard below.
 5. The orchestrator returns failures and requested changes to the implementer and requests fresh checks on the revised diff. Integrate after QA passes and review approves the revision. Report the integrated scope, verification results, and any open issues.
+
+## Code review standard
+
+- Inspect the diff against the task and trace changed behavior through its affected callers and contracts. Review error handling, boundary cases, compatibility, shared state, concurrency, and unsafe input or data handling where relevant.
+- Check that regression tests would fail for the defect or behavior change they claim to cover. Record which checks or evidence apply to this revision and which could not be verified.
+- Treat a confirmed correctness, compatibility, security, or data-integrity defect as blocking. Missing targeted regression coverage for a material behavior change is also blocking. Keep optional improvements separate from blockers.
+- State the exact commit SHA. For each finding, name the file and line, explain the expected and actual behavior or concrete impact, and state the change needed. Approve only with no blockers and adequate evidence. Report Blocked when a material part of the review cannot be verified.
+- The executable workflow rejects approval reports that contain blocking findings and change requests that lack a blocking finding.
 
 ## Collaboration rules
 
