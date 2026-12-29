@@ -9,3 +9,11 @@
 ## Verification
 
 <!-- List the checks you ran and their results. -->
+
+## Review
+
+<!-- Record the reviewed commit SHA and any findings. -->
+
+- [ ] The change meets the issue's acceptance criteria.
+- [ ] Relevant contract changes, failure cases, and concurrent operations have been reviewed.
+- [ ] Regression tests cover changed behavior. List any remaining verification gaps.

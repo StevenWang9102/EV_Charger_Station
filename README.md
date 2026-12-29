@@ -28,6 +28,22 @@ Refer to the [OpenAPI contract](contracts/openapi.v1.yaml) for routes, payloads,
 
 The page refreshes charger status every five seconds. The map starts near the simulated San Francisco stations and can center on an authorized browser location. The list orders stations by straight-line distance. The session controls simulate charging and do not connect to hardware, metering, or payment services.
 
+## Pull request checks
+
+PR CI builds the application and test projects in Release with warnings treated as errors. It runs workflow regression tests and xUnit tests for fleet state and the HTTP API. The API test report is available as a TRX artifact on the workflow run.
+
+Run the same checks from the repository root in PowerShell.
+
+```powershell
+dotnet build EV.Charger.sln --configuration Release -warnaserror
+dotnet build tools/Workflow.Tests/Workflow.Tests.csproj --configuration Release -warnaserror
+dotnet run --project tools/Workflow.Tests/Workflow.Tests.csproj --configuration Release --no-build
+dotnet build tests/Fleet.Api.Tests/Fleet.Api.Tests.csproj --configuration Release -warnaserror
+dotnet test tests/Fleet.Api.Tests/Fleet.Api.Tests.csproj --configuration Release --no-build
+```
+
+The API tests use an in-memory ASP.NET Core test host and a controllable clock for heartbeat expiry. They require no running demo services or real chargers.
+
 ## Roadmap
 
 1. Demo the station search, heartbeat, status, and charging session flows with four seeded chargers.

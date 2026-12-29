@@ -31,7 +31,24 @@ jobs:
           dotnet --version
 
       - name: Build the application
-        run: dotnet build EV.Charger.sln --configuration Release
+        run: dotnet build EV.Charger.sln --configuration Release -warnaserror
+
+      - name: Build the workflow tests
+        run: dotnet build tools/Workflow.Tests/Workflow.Tests.csproj --configuration Release -warnaserror
 
       - name: Run simulated workflow tests
-        run: dotnet run --project tools/Workflow.Tests/Workflow.Tests.csproj --configuration Release
+        run: dotnet run --project tools/Workflow.Tests/Workflow.Tests.csproj --configuration Release --no-build
+
+      - name: Build API tests
+        run: dotnet build tests/Fleet.Api.Tests/Fleet.Api.Tests.csproj --configuration Release -warnaserror
+
+      - name: Run API unit and contract tests
+        run: dotnet test tests/Fleet.Api.Tests/Fleet.Api.Tests.csproj --configuration Release --no-build --logger "trx;LogFileName=fleet-api.trx" --results-directory TestResults
+
+      - name: Publish API test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: fleet-api-test-results
+          path: TestResults/*.trx
+          if-no-files-found: ignore
