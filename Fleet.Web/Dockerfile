@@ -16,6 +16,5 @@ WORKDIR /app
 COPY --from=build /out .
 ENV ASPNETCORE_ENVIRONMENT=Production
 ENV ASPNETCORE_HTTP_PORTS=10000
-ENV FleetApi=https://ev-charger-api.onrender.com
 EXPOSE 10000
 ENTRYPOINT ["dotnet", "Fleet.Web.dll"]

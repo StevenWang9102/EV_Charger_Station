@@ -50,7 +50,7 @@ The repository includes a Render Blueprint for the API and web applications:
 
 - [render.yaml](render.yaml) creates `ev-charger-api` and `ev-charger-web` on the free plan.
 - Both services deploy from the `release` branch and expose `/health` checks.
-- The web app receives `FleetApi=https://ev-charger-api.onrender.com`.
+- The web app receives the API's private Render `hostport` through `FleetApi`, without a fixed public hostname.
 - Pushes to `release` run the GitHub Actions CI workflow before deployment.
 
 To enable the deployment:

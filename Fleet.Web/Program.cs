@@ -2,9 +2,15 @@ using Fleet.Web.Components;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.UseStaticWebAssets();
+var fleetApi = builder.Configuration["FleetApi"] ?? "127.0.0.1:5081";
+if (!fleetApi.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+    && !fleetApi.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+{
+    fleetApi = $"http://{fleetApi}";
+}
 builder.Services.AddHttpClient<FleetClient>(client =>
 {
-    client.BaseAddress = new Uri(builder.Configuration["FleetApi"] ?? "http://127.0.0.1:5081");
+    client.BaseAddress = new Uri(fleetApi);
     client.Timeout = TimeSpan.FromSeconds(5);
 });
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();

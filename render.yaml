@@ -31,4 +31,7 @@ services:
       - key: ASPNETCORE_HTTP_PORTS
         value: 10000
       - key: FleetApi
-        value: https://ev-charger-api.onrender.com
+        fromService:
+          name: ev-charger-api
+          type: web
+          property: hostport
