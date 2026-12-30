@@ -34,4 +34,4 @@ services:
         fromService:
           name: ev-charger-api
           type: web
-          property: hostport
+          envVarKey: RENDER_EXTERNAL_URL

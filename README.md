@@ -50,7 +50,7 @@ The repository includes a Render Blueprint for the API and web applications:
 
 - [render.yaml](render.yaml) creates `ev-charger-api` and `ev-charger-web` on the free plan.
 - Both services deploy from the `release` branch and expose `/health` checks.
-- The web app receives the API's private Render `hostport` through `FleetApi`, without a fixed public hostname.
+- The web service receives the API's public HTTPS URL through `FleetApi`. Render free web services cannot receive private network traffic.
 - Pushes to `release` run the GitHub Actions CI workflow before deployment.
 
 To enable the deployment:
@@ -61,7 +61,9 @@ To enable the deployment:
 4. Use Render's **After CI Checks Pass** auto-deploy setting if the repository owner wants deployment to wait for the `CI` workflow.
 5. Push or merge to `release` to trigger the first deployment.
 
-Render free web services may spin down after inactivity. The API stores all chargers and sessions in memory; a restart resets that demo state.
+For services configured directly in the Render dashboard, set `FleetApi` on the web service to the public HTTPS URL shown on the API service. After deploying the API, check `/health` and `/api/v1/chargers` on that URL. A free API can take about a minute to wake up after inactivity. The web service retries charger requests while it starts.
+
+The Blueprint deploys the API and web service. Run the simulator separately and set its `FleetApi` to the deployed API URL to report demo heartbeats. Until heartbeats arrive, the API lists chargers as Offline. The API stores all chargers and sessions in memory, and a restart resets that state.
 
 ## Roadmap
 
