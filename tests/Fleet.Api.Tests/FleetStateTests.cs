@@ -8,7 +8,9 @@ public sealed class FleetStateTests
     private readonly TestClock clock = new();
     private readonly Fleet fleet;
 
-    public FleetStateTests() => fleet = new Fleet(clock);
+    public FleetStateTests() => fleet = new Fleet(clock,
+        [new ChargerDefinition { Id = ChargerId, Name = "Test charger", Latitude = 0, Longitude = 0,
+            Kilowatts = 50, Simulation = "Ready" }]);
 
     [Fact]
     public void ReadyChargerBecomesOfflineAtTheHeartbeatDeadline()

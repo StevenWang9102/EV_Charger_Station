@@ -41,9 +41,12 @@ window.renderChargerMap = (element, lat, lng, chargers, selected, locationRevisi
         }
     }
     state.selected = selected;
-    if (!selected && !locationRevision && !state.fitted && chargers.length && Math.abs(lat - 37.779) < .05 && Math.abs(lng + 122.419) < .05) {
-        map.fitBounds([[lat, lng], ...chargers.map(c => [c.latitude, c.longitude])], {padding: [24, 24], maxZoom: 14});
-        state.fitted = true;
+    if (!selected && !locationRevision && !state.fitted && chargers.length) {
+        const region = chargers.filter(c => map.distance([lat, lng], [c.latitude, c.longitude]) <= 700000);
+        if (region.length) {
+            map.fitBounds([[lat, lng], ...region.map(c => [c.latitude, c.longitude])], {padding: [24, 24], maxZoom: 14});
+            state.fitted = true;
+        }
     }
     return true;
 };

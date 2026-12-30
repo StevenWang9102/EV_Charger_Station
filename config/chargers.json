@@ -1,0 +1,16 @@
+[
+  {"id":"ev-01","name":"Market Street","latitude":37.784,"longitude":-122.407,"kilowatts":150,"simulation":"Ready"},
+  {"id":"ev-02","name":"Embarcadero","latitude":37.795,"longitude":-122.394,"kilowatts":120,"simulation":"Ready"},
+  {"id":"ev-03","name":"Mission District","latitude":37.76,"longitude":-122.419,"kilowatts":75,"simulation":"Faulted"},
+  {"id":"ev-04","name":"Golden Gate Park","latitude":37.769,"longitude":-122.458,"kilowatts":50,"simulation":"Offline"},
+  {"id":"akl-01","name":"Auckland CBD","latitude":-36.8485,"longitude":174.7633,"kilowatts":150,"simulation":"Ready"},
+  {"id":"akl-02","name":"Newmarket","latitude":-36.8707,"longitude":174.7771,"kilowatts":100,"simulation":"Ready"},
+  {"id":"akl-03","name":"Takapuna","latitude":-36.7876,"longitude":174.7709,"kilowatts":120,"simulation":"Ready"},
+  {"id":"akl-04","name":"Henderson","latitude":-36.8768,"longitude":174.6297,"kilowatts":75,"simulation":"Faulted"},
+  {"id":"akl-05","name":"Manukau","latitude":-36.991,"longitude":174.8798,"kilowatts":150,"simulation":"Offline"},
+  {"id":"wlg-01","name":"Wellington CBD","latitude":-41.2866,"longitude":174.7756,"kilowatts":150,"simulation":"Ready"},
+  {"id":"wlg-02","name":"Newtown","latitude":-41.3128,"longitude":174.7802,"kilowatts":75,"simulation":"Ready"},
+  {"id":"wlg-03","name":"Kilbirnie","latitude":-41.3181,"longitude":174.7942,"kilowatts":120,"simulation":"Ready"},
+  {"id":"wlg-04","name":"Petone","latitude":-41.2265,"longitude":174.8747,"kilowatts":100,"simulation":"Faulted"},
+  {"id":"wlg-05","name":"Porirua","latitude":-41.134,"longitude":174.8404,"kilowatts":150,"simulation":"Offline"}
+]

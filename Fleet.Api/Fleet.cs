@@ -1,7 +1,7 @@
 public record Heartbeat(string Condition);
 public record ChargerView(string Id, string Name, double Latitude, double Longitude,
     int Kilowatts, string Status, DateTimeOffset? LastSeen, Guid? Session);
-public sealed class Fleet(TimeProvider clock)
+public sealed class Fleet(TimeProvider clock, ChargerDefinition[] chargers)
 {
     private sealed class Device(ChargerView charger)
     {
@@ -10,13 +10,10 @@ public sealed class Fleet(TimeProvider clock)
     }
 
     private readonly object gate = new();
-    private readonly Dictionary<string, Device> devices = new[]
-    {
-        new ChargerView("ev-01", "Market Street", 37.784, -122.407, 150, "", null, null),
-        new ChargerView("ev-02", "Embarcadero", 37.795, -122.394, 120, "", null, null),
-        new ChargerView("ev-03", "Mission District", 37.760, -122.419, 75, "", null, null),
-        new ChargerView("ev-04", "Golden Gate Park", 37.769, -122.458, 50, "", null, null)
-    }.ToDictionary(charger => charger.Id, charger => new Device(charger));
+    private readonly Dictionary<string, Device> devices = chargers.ToDictionary(
+        charger => charger.Id,
+        charger => new Device(new ChargerView(charger.Id, charger.Name, charger.Latitude,
+            charger.Longitude, charger.Kilowatts, "", null, null)));
 
     public bool Receive(string id, Heartbeat beat)
     {
