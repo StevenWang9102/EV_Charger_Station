@@ -1,0 +1,9 @@
+.git/
+.github/
+.vs/
+.codex/
+**/bin/
+**/obj/
+TestResults/
+tools/
+tests/
