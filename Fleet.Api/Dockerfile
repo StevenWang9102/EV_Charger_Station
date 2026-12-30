@@ -6,6 +6,7 @@ COPY Fleet.Api/Fleet.Api.csproj Fleet.Api/
 RUN dotnet restore Fleet.Api/Fleet.Api.csproj
 
 COPY Fleet.Api/ Fleet.Api/
+COPY config/ config/
 RUN dotnet publish Fleet.Api/Fleet.Api.csproj \
     --configuration Release \
     --no-restore \
